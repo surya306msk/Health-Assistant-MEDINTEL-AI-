@@ -1,0 +1,13 @@
+Patient: Jane Smith
+Date: 2026-01-10
+Hemoglobin : 12.2 g/dL
+WBC : 6200 /µL
+Platelets : 235000 /µL
+Glucose : 105 mg/dL
+HbA1c : 5.8 %
+Cholesterol : 240 mg/dL
+LDL : 160 mg/dL
+HDL : 35 mg/dL
+Triglycerides : 180 mg/dL
+Vitamin D : 25 ng/mL
+Creatinine : 0.8 mg/dL

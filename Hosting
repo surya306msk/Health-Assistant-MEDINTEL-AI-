@@ -1,0 +1,82 @@
+To host your full-stack project so it runs on your phone, we will use **Render** (for the backend and databases) and **Vercel** (for the frontend). Both have generous free tiers.
+
+Here is the exact step-by-step guide to get everything live:
+
+---
+
+## Phase 1: Deploy Databases on Render
+
+First, we need to spin up the PostgreSQL and Qdrant databases.
+
+### 1. Set Up PostgreSQL
+1. Sign up/log in to [Render](https://render.com/).
+2. Click **New +** in the top right and select **PostgreSQL**.
+3. Fill out the details:
+   * **Name:** `health-assistant-db`
+   * **Database:** `health_assistant`
+   * **User:** `dbuser`
+   * **Region:** Choose the region closest to you.
+4. Scroll down and click **Create Database**.
+5. Once created, copy the **Internal Database URL** (for backend-to-db connection) and **External Database URL** (if you want to connect from your local machine). 
+   * *It looks like:* `postgresql://dbuser:password@hostname/health_assistant`
+
+### 2. Set Up Qdrant (Vector DB)
+1. Click **New +** on Render and select **Web Service**.
+2. Select **Deploy an image from a registry**.
+3. For the Image URL, enter: `qdrant/qdrant:latest`
+4. Click **Next** and configure:
+   * **Name:** `health-assistant-qdrant`
+   * **Region:** (Same region as PostgreSQL)
+   * **Instance Type:** Free
+5. Under **Advanced**, click **Add Environment Variable**:
+   * Name: `PORT` | Value: `6333`
+6. Click **Create Web Service**. 
+7. Once deployed, copy its **Public URL** (e.g., `https://health-assistant-qdrant.onrender.com`).
+
+---
+
+## Phase 2: Deploy the FastAPI Backend on Render
+
+Now we will deploy the Python FastAPI backend using the project's Docker configuration.
+
+1. Click **New +** on Render and select **Web Service**.
+2. Select **Build and deploy from a Git repository** (link your GitHub repo that you pushed earlier).
+3. Configure the service:
+   * **Name:** `health-assistant-backend`
+   * **Root Directory:** `backend` (This is crucial, as the backend code is in the `/backend` subfolder).
+   * **Runtime:** `Docker` (Render will automatically detect the `Dockerfile` inside the `/backend` folder).
+4. Click **Advanced** and add the following **Environment Variables**:
+
+| Key | Value | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | *Your PostgreSQL Internal Connection String* | The database URL you copied in Phase 1 (Replace `postgresql://` with `postgresql+asyncpg://` to enable async execution). |
+| `QDRANT_HOST` | `https://health-assistant-qdrant.onrender.com` | Use the public URL of your Qdrant service without port suffix (Render maps port 443 automatically). |
+| `OPENAI_API_KEY` | *Your OpenAI API Key* | Required for medical extraction, embeddings, and RAG. |
+
+5. Click **Create Web Service**. Render will build the Docker container and start your API server.
+6. Once deployed, copy the backend URL (e.g., `https://health-assistant-backend.onrender.com`). You can verify it works by opening `https://health-assistant-backend.onrender.com/health` in your browser.
+
+---
+
+## Phase 3: Deploy the Frontend on Vercel
+
+Finally, we deploy the Next.js app and connect it to your live Render backend.
+
+1. Sign up/log in to [Vercel](https://vercel.com/).
+2. Click **Add New** > **Project**.
+3. Import your GitHub repository.
+4. Configure the Project:
+   * **Framework Preset:** Next.js
+   * **Root Directory:** Click Edit and select `frontend` (since the frontend files are in the `/frontend` subfolder).
+5. Scroll down to **Environment Variables** and add:
+   * Name: `NEXT_PUBLIC_API_URL`
+   * Value: `https://health-assistant-backend.onrender.com` (Use the backend URL you copied in Phase 2).
+6. Click **Deploy**.
+
+---
+
+## Phase 4: Access on your Phone
+
+Once Vercel finishes building, it will generate a production link (like `https://health-assistant-frontend.vercel.app`).
+1. Open this link in your phone's browser.
+2. The web app is now fully functional and connected to your cloud database and AI processing pipeline!

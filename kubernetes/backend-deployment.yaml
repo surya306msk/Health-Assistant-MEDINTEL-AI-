@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: medintel-backend
+  labels:
+    app: medintel-backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: medintel-backend
+  template:
+    metadata:
+      labels:
+        app: medintel-backend
+    spec:
+      containers:
+        - name: backend
+          image: medintel-backend:latest
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: medintel-secrets
+          env:
+            - name: POSTGRES_HOST
+              value: postgres
+            - name: QDRANT_HOST
+              value: qdrant
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: medintel-backend
+spec:
+  selector:
+    app: medintel-backend
+  ports:
+    - port: 8000
+      targetPort: 8000

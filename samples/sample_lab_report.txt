@@ -1,0 +1,8 @@
+Hemoglobin : 10.5 g/dL
+WBC : 6500
+Platelets : 180000
+Glucose : 145 mg/dL
+HbA1c : 6.8 %
+Cholesterol : 210 mg/dL
+Patient: John Doe
+Date: 2026-07-21

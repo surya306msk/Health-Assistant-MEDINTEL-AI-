@@ -1,0 +1,24 @@
+# === HOW TO RUN THE MEDINTEL AI PROJECT ===
+
+# Step 1: Start the Databases (Docker)
+# In the project root (E:\PROJECTS\health_assistant), run:
+docker compose up -d postgres qdrant
+
+ Stop the Databases (Docker)
+In your project root directory (E:\PROJECTS\health_assistant), run the following command in your terminal
+docker compose down
+
+# Step 2: Start the Backend API (FastAPI)
+# In the backend directory (E:\PROJECTS\health_assistant\backend), run:
+cd backend 
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+
+# Step 3: Start the Frontend UI (Next.js)
+# In the frontend directory (E:\PROJECTS\health_assistant\frontend), run:
+cd frontend 
+npm.cmd install
+npm.cmd run dev
+npm run dev
+
+http://localhost:8000/docs
+http://localhost:3000

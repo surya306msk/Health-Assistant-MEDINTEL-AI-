@@ -1,0 +1,13 @@
+Patient: Robert Chen
+Date: 2026-08-12
+Hemoglobin : 14.3 g/dL
+WBC : 6200 /µL
+Platelets : 230000 /µL
+Glucose : 108 mg/dL
+HbA1c : 5.9 %
+Cholesterol : 188 mg/dL
+LDL : 102 mg/dL
+HDL : 48 mg/dL
+Triglycerides : 125 mg/dL
+Vitamin D : 33 ng/mL
+Creatinine : 1.0 mg/dL

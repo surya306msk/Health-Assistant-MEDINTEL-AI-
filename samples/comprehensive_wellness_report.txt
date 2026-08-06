@@ -1,0 +1,13 @@
+Patient: Alice Cooper
+Date: 2026-06-01
+Hemoglobin : 14.2 g/dL
+WBC : 5800 /µL
+Platelets : 250000 /µL
+Glucose : 85 mg/dL
+HbA1c : 5.2 %
+Cholesterol : 180 mg/dL
+LDL : 95 mg/dL
+HDL : 55 mg/dL
+Triglycerides : 100 mg/dL
+Vitamin D : 34 ng/mL
+Creatinine : 0.9 mg/dL
