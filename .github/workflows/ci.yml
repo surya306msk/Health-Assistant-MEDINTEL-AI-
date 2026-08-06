@@ -18,7 +18,8 @@ jobs:
           python-version: "3.11"
       - name: Install deps (lightweight for CI)
         run: |
-          pip install fastapi uvicorn pydantic pydantic-settings sqlalchemy pytest pytest-asyncio httpx
+          grep -vE "paddleocr|paddlepaddle" requirements.txt > temp-reqs.txt
+          pip install -r temp-reqs.txt
       - name: Unit tests
         run: pytest -q tests/test_risk_and_timeline.py
 
