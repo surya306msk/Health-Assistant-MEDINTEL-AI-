@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
+    QDRANT_API_KEY: str = ""
     QDRANT_COLLECTION_REPORTS: str = "patient_reports"
     QDRANT_COLLECTION_KNOWLEDGE: str = "medical_knowledge"
 
@@ -49,15 +50,21 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
+        import urllib.parse
+        user = urllib.parse.quote_plus(self.POSTGRES_USER)
+        password = urllib.parse.quote_plus(self.POSTGRES_PASSWORD)
         return (
-            f"postgresql+asyncpg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
+            f"postgresql+asyncpg://{user}:{password}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 
     @property
     def database_url_sync(self) -> str:
+        import urllib.parse
+        user = urllib.parse.quote_plus(self.POSTGRES_USER)
+        password = urllib.parse.quote_plus(self.POSTGRES_PASSWORD)
         return (
-            f"postgresql://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
+            f"postgresql://{user}:{password}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
 
@@ -67,7 +74,10 @@ class Settings(BaseSettings):
 
     @property
     def qdrant_url(self) -> str:
+        if self.QDRANT_HOST.startswith("http://") or self.QDRANT_HOST.startswith("https://"):
+            return self.QDRANT_HOST
         return f"http://{self.QDRANT_HOST}:{self.QDRANT_PORT}"
+
 
 
 @lru_cache

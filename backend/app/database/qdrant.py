@@ -14,7 +14,11 @@ _client: Optional[QdrantClient] = None
 def get_qdrant() -> QdrantClient:
     global _client
     if _client is None:
-        _client = QdrantClient(url=settings.qdrant_url, prefer_grpc=False)
+        _client = QdrantClient(
+            url=settings.qdrant_url,
+            api_key=settings.QDRANT_API_KEY,
+            prefer_grpc=False,
+        )
     return _client
 
 
