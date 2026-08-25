@@ -24,11 +24,13 @@ def get_qdrant() -> QdrantClient:
 
 def ensure_collections(vector_size: int = 1536) -> None:
     client = get_qdrant()
+
     for name in (
         settings.QDRANT_COLLECTION_REPORTS,
         settings.QDRANT_COLLECTION_KNOWLEDGE,
     ):
         existing = [c.name for c in client.get_collections().collections]
+
         if name not in existing:
             client.create_collection(
                 collection_name=name,
@@ -38,6 +40,19 @@ def ensure_collections(vector_size: int = 1536) -> None:
                 ),
             )
 
+    # Required for patient-specific filtering in RAG
+    client.create_payload_index(
+        collection_name=settings.QDRANT_COLLECTION_REPORTS,
+        field_name="patient_id",
+        field_schema=qmodels.PayloadSchemaType.KEYWORD,
+    )
+
+    # Required for report-level deletion
+    client.create_payload_index(
+        collection_name=settings.QDRANT_COLLECTION_REPORTS,
+        field_name="report_id",
+        field_schema=qmodels.PayloadSchemaType.KEYWORD,
+    )
 
 def upsert_embedding(
     collection: str,
@@ -46,7 +61,7 @@ def upsert_embedding(
     point_id: Optional[str] = None,
 ) -> str:
     client = get_qdrant()
-    pid = point_id or str(uuid4())
+    pid = str(uuid4())
     client.upsert(
         collection_name=collection,
         points=[
@@ -58,6 +73,44 @@ def upsert_embedding(
         ],
     )
     return pid
+
+
+def delete_report_embedding(report_id: str) -> None:
+    """Delete all Qdrant report points belonging to a report."""
+    client = get_qdrant()
+
+    client.delete(
+        collection_name=settings.QDRANT_COLLECTION_REPORTS,
+        points_selector=qmodels.FilterSelector(
+            filter=qmodels.Filter(
+                must=[
+                    qmodels.FieldCondition(
+                        key="report_id",
+                        match=qmodels.MatchValue(value=report_id),
+                    )
+                ]
+            )
+        ),
+    )
+
+
+def delete_patient_embeddings(patient_id: str) -> None:
+    """Delete all Qdrant report points belonging to a patient."""
+    client = get_qdrant()
+
+    client.delete(
+        collection_name=settings.QDRANT_COLLECTION_REPORTS,
+        points_selector=qmodels.FilterSelector(
+            filter=qmodels.Filter(
+                must=[
+                    qmodels.FieldCondition(
+                        key="patient_id",
+                        match=qmodels.MatchValue(value=patient_id),
+                    )
+                ]
+            )
+        ),
+    )
 
 
 def search_similar(

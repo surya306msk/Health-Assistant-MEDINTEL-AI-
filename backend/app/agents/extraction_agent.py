@@ -43,7 +43,7 @@ def _fallback_parse(ocr_text: str) -> dict[str, Any]:
     tests: list[dict[str, Any]] = []
     pattern = re.compile(
         r"(?P<name>[A-Za-z][A-Za-z0-9\s\-/]+?)\s*[:=]\s*"
-        r"(?P<value>\d+(?:\.\d+)?)\s*"
+        r"(?P<value>\d+(?:\.\d+)?(?:\s*/\s*\d+(?:\.\d+)?)?)\s*"
         r"(?P<unit>[a-zA-Z/%µμ]+(?:/[a-zA-Z]+)?)?",
         re.MULTILINE,
     )
@@ -60,8 +60,65 @@ def _fallback_parse(ocr_text: str) -> dict[str, Any]:
                 "normal": None,
             }
         )
-    return {"patient": None, "date": None, "tests": tests}
+        return {
+        "patient": None,
+        "date": None,
+        "tests": _normalize_tests(tests),
+    }
 
+def _normalize_tests(tests: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Normalize compound measurements such as blood pressure."""
+    normalized: list[dict[str, Any]] = []
+
+    for test in tests:
+        name = str(test.get("name") or "Unknown").strip()
+        value = test.get("value")
+        unit = test.get("unit")
+        normal = test.get("normal")
+
+        # Blood pressure may be returned by the LLM as "150/95".
+        if "blood pressure" in name.lower() and isinstance(value, str):
+            match = re.fullmatch(
+                r"\s*(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)\s*",
+                value,
+            )
+
+            if match:
+                normalized.append(
+                    {
+                        "name": "Blood Pressure - Systolic",
+                        "value": float(match.group(1)),
+                        "unit": unit or "mmHg",
+                        "normal": "90-120",
+                    }
+                )
+                normalized.append(
+                    {
+                        "name": "Blood Pressure - Diastolic",
+                        "value": float(match.group(2)),
+                        "unit": unit or "mmHg",
+                        "normal": "60-80",
+                    }
+                )
+                continue
+
+        # Normalize numeric strings returned by the LLM.
+        if isinstance(value, str):
+            try:
+                value = float(value.strip())
+            except ValueError:
+                pass
+
+        normalized.append(
+            {
+                "name": name,
+                "value": value,
+                "unit": unit,
+                "normal": normal,
+            }
+        )
+
+    return normalized
 
 async def extract_medical_data(ocr_text: str) -> dict[str, Any]:
     """Convert OCR text into structured medical JSON."""
@@ -83,6 +140,8 @@ async def extract_medical_data(ocr_text: str) -> dict[str, Any]:
         data = json.loads(raw)
         if "tests" not in data or not isinstance(data["tests"], list):
             raise ValueError("Missing tests array")
+        # Normalize blood pressure and numeric strings.
+        data["tests"] = _normalize_tests(data["tests"])
         return data
     except Exception as exc:
         logger.error("LLM extraction or parse failed: %s", exc)

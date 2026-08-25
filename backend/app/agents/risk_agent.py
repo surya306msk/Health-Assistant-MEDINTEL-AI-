@@ -28,6 +28,8 @@ DEFAULT_RANGES: dict[str, tuple[float, float, str]] = {
     "triglycerides": (0, 150, "mg/dL"),
     "vitamin d": (30, 100, "ng/mL"),
     "creatinine": (0.6, 1.3, "mg/dL"),
+    "blood pressure - systolic": (90, 120, "mmHg"),
+    "blood pressure - diastolic": (60, 80, "mmHg"),
 }
 
 

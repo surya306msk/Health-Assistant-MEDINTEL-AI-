@@ -15,7 +15,10 @@ from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.database.postgres import get_db
 from app.models import Patient, Report, LabTest, Reminder
-
+from app.database.qdrant import (
+    delete_patient_embeddings,
+    delete_report_embedding,
+)
 router = APIRouter()
 security = HTTPBasic()
 
@@ -64,6 +67,8 @@ async def delete_patient(patient_id: str, db: AsyncSession = Depends(get_db)) ->
     # Resolve reports
     reports_res = await db.execute(select(Report.id).where(Report.patient_id == patient_id))
     report_ids = reports_res.scalars().all()
+    for report_id in report_ids:
+        delete_report_embedding(str(report_id))
     
     if report_ids:
         # Delete related lab tests
@@ -73,6 +78,7 @@ async def delete_patient(patient_id: str, db: AsyncSession = Depends(get_db)) ->
         
     # Delete related reminders
     await db.execute(delete(Reminder).where(Reminder.patient_id == patient_id))
+    delete_patient_embeddings(patient_id)
     # Delete patient
     await db.execute(delete(Patient).where(Patient.id == patient_id))
     await db.commit()
@@ -98,6 +104,7 @@ async def get_all_reports(db: AsyncSession = Depends(get_db)) -> list[dict[str, 
 
 @router.delete("/admin/reports/{report_id}", dependencies=[Depends(authenticate_admin)])
 async def delete_report(report_id: str, db: AsyncSession = Depends(get_db)) -> dict[str, str]:
+    delete_report_embedding(report_id)
     # Delete lab tests
     await db.execute(delete(LabTest).where(LabTest.report_id == report_id))
     # Delete report
