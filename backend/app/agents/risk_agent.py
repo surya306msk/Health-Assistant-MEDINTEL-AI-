@@ -44,9 +44,19 @@ def _parse_range(normal: Optional[str]) -> Optional[tuple[float, float]]:
 
 def _lookup_default(name: str) -> Optional[tuple[float, float]]:
     key = name.lower().strip()
-    for k, (lo, hi, _) in DEFAULT_RANGES.items():
+
+    # Prefer exact matches first.
+    if key in DEFAULT_RANGES:
+        lo, hi, _ = DEFAULT_RANGES[key]
+        return lo, hi
+
+    # Then use longer keys before shorter keys to avoid
+    # "hb" incorrectly matching "hba1c".
+    for k in sorted(DEFAULT_RANGES, key=len, reverse=True):
         if k in key:
+            lo, hi, _ = DEFAULT_RANGES[k]
             return lo, hi
+
     return None
 
 
@@ -120,7 +130,11 @@ def classify_value(
 
 
 async def analyze_risks(tests: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Classify each extracted test; optionally enrich with LLM narrative."""
+    """Classify each extracted test using deterministic rules.
+
+    The LLM may enrich explanations, but it must not override
+    reference ranges, status, or priority.
+    """
     results = [
         classify_value(
             name=t.get("name") or t.get("test_name") or "Unknown",
@@ -133,25 +147,33 @@ async def analyze_risks(tests: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if settings.OPENAI_API_KEY and results:
         try:
             prompt = (
-                "Given these lab classifications, briefly confirm or refine "
-                "status/priority/explanation. Return JSON list with keys "
-                "name,status,priority,explanation. Do not diagnose.\n\n"
+                "Rewrite the explanations for these lab classifications in "
+                "clear, concise language for a patient/clinician. "
+                "Do NOT change the name, value, reference_range, status, or "
+                "priority. Return a JSON list with exactly one object per "
+                "input item, using only the keys: name, explanation.\n\n"
                 + json.dumps(results)
             )
+
             raw = await chat_completion(
-                system="You are a careful clinical decision-support assistant.",
+                system=(
+                    "You are a careful clinical decision-support assistant. "
+                    "You may improve wording only. Never change numerical "
+                    "classification or reference ranges."
+                ),
                 user=prompt,
                 temperature=0.0,
                 json_mode=True,
             )
+
             refined = json.loads(raw)
+
             if isinstance(refined, list) and len(refined) == len(results):
                 for base, extra in zip(results, refined):
-                    base["status"] = extra.get("status", base["status"])
-                    base["priority"] = extra.get("priority", base["priority"])
                     if extra.get("explanation"):
                         base["explanation"] = extra["explanation"]
+
         except Exception as exc:
-            logger.warning("LLM risk enrichment skipped: %s", exc)
+            logger.warning("LLM explanation enrichment skipped: %s", exc)
 
     return results

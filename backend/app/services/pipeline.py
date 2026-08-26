@@ -45,11 +45,15 @@ class ChatState(TypedDict, total=False):
 
 
 async def node_ocr(state: ReportState) -> ReportState:
+    if state.get("ocr_text"):
+        return state
     text = run_ocr(state["file_path"])
     return {**state, "ocr_text": text}
 
 
 async def node_extract(state: ReportState) -> ReportState:
+    if state.get("extracted"):
+        return state
     extracted = await extract_medical_data(state.get("ocr_text", ""))
     return {**state, "extracted": extracted}
 
@@ -94,11 +98,23 @@ async def node_timeline(state: ReportState) -> ReportState:
 
 
 async def node_summary(state: ReportState) -> ReportState:
-    patient = (state.get("extracted") or {}).get("patient")
+    patient_id = state.get("patient_id")
+    patient_name = None
+    if patient_id:
+        from app.database.postgres import AsyncSessionLocal
+        from app.models import Patient
+        async with AsyncSessionLocal() as session:
+            db_patient = await session.get(Patient, patient_id)
+            if db_patient:
+                patient_name = db_patient.name
+
+    if not patient_name:
+        patient_name = (state.get("extracted") or {}).get("patient")
+
     summary = await generate_doctor_summary(
         risks=state.get("risks") or [],
         trends=state.get("timeline"),
-        patient_name=patient,
+        patient_name=patient_name,
     )
     
     extracted_date_str = (state.get("extracted") or {}).get("date")
@@ -175,6 +191,8 @@ async def run_report_pipeline(
     patient_id: str,
     report_id: str,
     history: list[dict[str, Any]] | None = None,
+    ocr_text: str | None = None,
+    extracted: dict[str, Any] | None = None,
 ) -> ReportState:
     """Execute the full OCR → summary LangGraph pipeline."""
     graph = get_report_graph()
@@ -184,6 +202,10 @@ async def run_report_pipeline(
         "report_id": report_id,
         "history": history or [],
     }
+    if ocr_text is not None:
+        initial["ocr_text"] = ocr_text
+    if extracted is not None:
+        initial["extracted"] = extracted
     return await graph.ainvoke(initial)
 
 

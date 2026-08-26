@@ -43,7 +43,7 @@ def _parse_date(value: str | None) -> date | None:
 @router.post("/upload", response_model=UploadResponse)
 async def upload_report(
     file: UploadFile = File(...),
-    patient_name: str = Form(...),
+    patient_name: str | None = Form(None),
     patient_id: str | None = Form(None),
     dob: str | None = Form(None),
     gender: str | None = Form(None),
@@ -76,6 +76,12 @@ async def upload_report(
         if gender.lower() in {"", "string", "null", "undefined"}:
             gender = None
 
+    # Load OCR text and extract medical data
+    from app.agents.ocr_agent import run_ocr
+    from app.agents.extraction_agent import extract_medical_data
+    ocr_text = run_ocr(dest)
+    extracted_data = await extract_medical_data(ocr_text)
+
     # Resolve or create patient
     patient: Patient | None = None
     if patient_id:
@@ -87,14 +93,27 @@ async def upload_report(
         if not patient:
             raise HTTPException(404, "Patient not found")
     else:
+        # Resolve patient name
+        from app.services.patient_resolution import resolve_patient_name
+        report_patient_name = extracted_data.get("patient")
+
+        try:
+            resolved_name = resolve_patient_name(
+                report_name=report_patient_name,
+                filename=file.filename,
+                manual_name=patient_name
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
         # Check if patient with the same name (case-insensitive) already exists
         from sqlalchemy import func
-        stmt = select(Patient).where(func.lower(Patient.name) == func.lower(patient_name))
+        stmt = select(Patient).where(func.lower(Patient.name) == func.lower(resolved_name))
         res = await db.execute(stmt)
         patient = res.scalars().first()
         if not patient:
             patient = Patient(
-                name=patient_name,
+                name=resolved_name,
                 dob=_parse_date(dob),
                 gender=gender,
             )
@@ -150,6 +169,8 @@ async def upload_report(
             patient_id=patient.id,
             report_id=report.id,
             history=history,
+            ocr_text=ocr_text,
+            extracted=extracted_data,
         )
     except Exception as exc:
         raise HTTPException(500, f"Pipeline failed: {exc}") from exc
